@@ -16,6 +16,7 @@ foreach ($workshops as $workshop) {
             'slug' => 'ws-' . $workshop['id'],
             'name' => $workshop['title'],
             'nimbus_online_id' => $workshop['nimbus_online_id'],
+            'tag' => $workshop['nimbus_tag'],
         ];
     }
 }
@@ -446,7 +447,9 @@ function lmOpenModal(slug) {
   var kurs = lmKurse[slug];
   if (!kurs) return;
   document.getElementById('lm-modal-title').textContent = kurs.name;
-  document.getElementById('lm-modal-iframe').src = lmBaseUrl + kurs.nimbus_online_id;
+  var url = lmBaseUrl + kurs.nimbus_online_id;
+  if (kurs.tag) url += '&tag=' + encodeURIComponent(kurs.tag);
+  document.getElementById('lm-modal-iframe').src = url;
   document.getElementById('lm-modal').classList.add('is-open');
   document.body.style.overflow = 'hidden';
 }

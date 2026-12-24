@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_check()) {
             'price'            => trim((string) $_POST['price']),
             'description'      => trim((string) $_POST['description']),
             'nimbus_online_id' => trim((string) $_POST['nimbus_online_id']),
+            'nimbus_tag'       => trim((string) $_POST['nimbus_tag']),
         ];
         $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $data['event_date']);
         if ($data['title'] === '') {
@@ -30,16 +31,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_check()) {
             $message = 'Bitte ein gültiges Datum angeben.';
         } elseif ($data['nimbus_online_id'] !== '' && !ctype_digit($data['nimbus_online_id'])) {
             $message = 'Die NimbusCloud-ID darf nur aus Ziffern bestehen (oder leer bleiben).';
+        } elseif ($data['nimbus_tag'] !== '' && !preg_match('/^[A-Za-z0-9,_-]{1,20}$/', $data['nimbus_tag'])) {
+            $message = 'Der Tag darf nur Buchstaben, Ziffern, Komma, Bindestrich und Unterstrich enthalten (max. 20 Zeichen).';
         } elseif ($action === 'create') {
             $stmt = $db->prepare(
-                'INSERT INTO workshops (title, event_date, time_info, trainer, price, description, nimbus_online_id) VALUES (:title, :event_date, :time_info, :trainer, :price, :description, :nimbus_online_id)'
+                'INSERT INTO workshops (title, event_date, time_info, trainer, price, description, nimbus_online_id, nimbus_tag) VALUES (:title, :event_date, :time_info, :trainer, :price, :description, :nimbus_online_id, :nimbus_tag)'
             );
             $stmt->execute($data);
             $message = 'Workshop angelegt.';
         } else {
             $data['id'] = (int) $_POST['id'];
             $stmt = $db->prepare(
-                'UPDATE workshops SET title=:title, event_date=:event_date, time_info=:time_info, trainer=:trainer, price=:price, description=:description, nimbus_online_id=:nimbus_online_id WHERE id=:id'
+                'UPDATE workshops SET title=:title, event_date=:event_date, time_info=:time_info, trainer=:trainer, price=:price, description=:description, nimbus_online_id=:nimbus_online_id, nimbus_tag=:nimbus_tag WHERE id=:id'
             );
             $stmt->execute($data);
             $message = 'Workshop aktualisiert.';
@@ -55,8 +58,8 @@ if ($editId) {
     $editing = $stmt->fetch() ?: null;
 }
 
-// "Kopieren": Formular mit den Daten eines bestehenden Workshops vorbelegen. Nur das Datum
-// bleibt leer, weil ein kopierter Workshop in der Regel an einem anderen Termin stattfindet.
+// "Kopieren": Formular mit den Daten eines bestehenden Workshops vorbelegen. Datum und Tag
+// bleiben leer, weil ein kopierter Workshop in der Regel an einem anderen Termin stattfindet.
 $copyFrom = null;
 $copyId = isset($_GET['copy']) ? (int) $_GET['copy'] : null;
 if (!$editing && $copyId) {
@@ -64,7 +67,10 @@ if (!$editing && $copyId) {
     $stmt->execute(['id' => $copyId]);
     $copyFrom = $stmt->fetch() ?: null;
     if ($copyFrom) {
+        // Datum und Tag bleiben leer: Ein anderer Termin liegt meist an einem anderen Wochentag,
+        // ein übernommener Tag würde im Popup sonst den falschen Termin filtern.
         $copyFrom['event_date'] = '';
+        $copyFrom['nimbus_tag'] = '';
     }
 }
 $form = $editing ?? $copyFrom;
@@ -104,6 +110,9 @@ include __DIR__ . '/includes/layout_top.php';
   <label>NimbusCloud-ID für die Anmeldung (leer = ohne Anmelde-Button)
     <input type="text" name="nimbus_online_id" inputmode="numeric" value="<?= e($form['nimbus_online_id'] ?? '') ?>" placeholder="z.B. 150">
   </label>
+  <label>Tag-Filter für die Anmeldung (optional, z.B. "mo"; leer = alle Termine der Gruppe)
+    <input type="text" name="nimbus_tag" maxlength="20" pattern="[A-Za-z0-9,_\-]{1,20}" value="<?= e($form['nimbus_tag'] ?? '') ?>" placeholder="z.B. mo">
+  </label>
   <button type="submit"><?= $editing ? 'Speichern' : ($copyFrom ? 'Als neuen Termin anlegen' : 'Anlegen') ?></button>
   <?php if ($editing || $copyFrom): ?><a href="workshops.php" class="button-secondary"><?= $copyFrom ? 'Fertig' : 'Abbrechen' ?></a><?php endif; ?>
 </form>
@@ -117,7 +126,7 @@ include __DIR__ . '/includes/layout_top.php';
       <td><?= e($workshop['title']) ?></td>
       <td><?= e($workshop['trainer'] ?: '—') ?></td>
       <td><?= e($workshop['price'] ?: '—') ?></td>
-      <td><?= $workshop['nimbus_online_id'] !== '' ? '✓' : '—' ?></td>
+      <td><?= $workshop['nimbus_online_id'] !== '' ? '✓' : '—' ?><?= $workshop['nimbus_tag'] !== '' ? '<br><small>Tag: ' . e($workshop['nimbus_tag']) . '</small>' : '' ?></td>
       <td><?= $workshop['event_date'] >= $today ? 'sichtbar' : 'vorbei (ausgeblendet)' ?></td>
       <td class="admin-table__actions">
         <a href="?edit=<?= (int) $workshop['id'] ?>">Bearbeiten</a>

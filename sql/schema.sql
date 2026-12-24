@@ -68,7 +68,9 @@ CREATE TABLE IF NOT EXISTS workshops (
   price VARCHAR(50) NOT NULL DEFAULT '',
   description TEXT NOT NULL,
   -- NimbusCloud-ID für die Anmeldung (wie bei Kursen); leer = Workshop ohne Buchungsbutton
-  nimbus_online_id VARCHAR(20) NOT NULL DEFAULT ''
+  nimbus_online_id VARCHAR(20) NOT NULL DEFAULT '',
+  -- optionaler Filter, wird als &tag=... an die NimbusCloud-Adresse gehängt; leer = kein Filter
+  nimbus_tag VARCHAR(20) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS pricing_plans (
