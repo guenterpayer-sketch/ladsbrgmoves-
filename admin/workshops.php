@@ -55,7 +55,21 @@ if ($editId) {
     $editing = $stmt->fetch() ?: null;
 }
 
-$workshops = $db->query('SELECT * FROM workshops ORDER BY event_date DESC, id DESC')->fetchAll();
+// "Kopieren": Formular mit den Daten eines bestehenden Workshops vorbelegen. Nur das Datum
+// bleibt leer, weil ein kopierter Workshop in der Regel an einem anderen Termin stattfindet.
+$copyFrom = null;
+$copyId = isset($_GET['copy']) ? (int) $_GET['copy'] : null;
+if (!$editing && $copyId) {
+    $stmt = $db->prepare('SELECT * FROM workshops WHERE id = :id');
+    $stmt->execute(['id' => $copyId]);
+    $copyFrom = $stmt->fetch() ?: null;
+    if ($copyFrom) {
+        $copyFrom['event_date'] = '';
+    }
+}
+$form = $editing ?? $copyFrom;
+
+$workshops =$db->query('SELECT * FROM workshops ORDER BY event_date DESC, id DESC')->fetchAll();
 $token = csrf_token();
 $page_title = 'Workshops';
 include __DIR__ . '/includes/layout_top.php';
@@ -64,34 +78,34 @@ include __DIR__ . '/includes/layout_top.php';
 
 <p class="form-hint">Workshops erscheinen automatisch auf der Website, solange ihr Datum heute oder in der Zukunft liegt. Danach verschwinden sie von selbst; gibt es keinen kommenden Workshop, entfällt der ganze Bereich (inkl. Menüpunkt).</p>
 
-<h2><?= $editing ? 'Workshop bearbeiten' : 'Neuen Workshop anlegen' ?></h2>
+<h2><?= $editing ? 'Workshop bearbeiten' : ($copyFrom ? 'Workshop kopieren – neuen Termin eintragen' : 'Neuen Workshop anlegen') ?></h2>
 <form method="post" class="inline-form">
   <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
   <input type="hidden" name="action" value="<?= $editing ? 'update' : 'create' ?>">
   <?php if ($editing): ?><input type="hidden" name="id" value="<?= (int) $editing['id'] ?>"><?php endif; ?>
   <label>Titel
-    <input type="text" name="title" required value="<?= e($editing['title'] ?? '') ?>">
+    <input type="text" name="title" required value="<?= e($form['title'] ?? '') ?>">
   </label>
   <label>Datum
-    <input type="date" name="event_date" required value="<?= e($editing['event_date'] ?? '') ?>">
+    <input type="date" name="event_date" required <?= $copyFrom ? 'autofocus ' : '' ?>value="<?= e($form['event_date'] ?? '') ?>">
   </label>
   <label>Uhrzeit (z.B. "14:00–16:00 Uhr")
-    <input type="text" name="time_info" value="<?= e($editing['time_info'] ?? '') ?>">
+    <input type="text" name="time_info" value="<?= e($form['time_info'] ?? '') ?>">
   </label>
   <label>Trainer
-    <input type="text" name="trainer" value="<?= e($editing['trainer'] ?? '') ?>">
+    <input type="text" name="trainer" value="<?= e($form['trainer'] ?? '') ?>">
   </label>
   <label>Preis (Freitext, z.B. "25 €")
-    <input type="text" name="price" value="<?= e($editing['price'] ?? '') ?>">
+    <input type="text" name="price" value="<?= e($form['price'] ?? '') ?>">
   </label>
   <label>Beschreibung (Zeilenumbrüche werden übernommen)
-    <textarea name="description" rows="4"><?= e($editing['description'] ?? '') ?></textarea>
+    <textarea name="description" rows="4"><?= e($form['description'] ?? '') ?></textarea>
   </label>
   <label>NimbusCloud-ID für die Anmeldung (leer = ohne Anmelde-Button)
-    <input type="text" name="nimbus_online_id" inputmode="numeric" value="<?= e($editing['nimbus_online_id'] ?? '') ?>" placeholder="z.B. 150">
+    <input type="text" name="nimbus_online_id" inputmode="numeric" value="<?= e($form['nimbus_online_id'] ?? '') ?>" placeholder="z.B. 150">
   </label>
-  <button type="submit"><?= $editing ? 'Speichern' : 'Anlegen' ?></button>
-  <?php if ($editing): ?><a href="workshops.php" class="button-secondary">Abbrechen</a><?php endif; ?>
+  <button type="submit"><?= $editing ? 'Speichern' : ($copyFrom ? 'Als neuen Termin anlegen' : 'Anlegen') ?></button>
+  <?php if ($editing || $copyFrom): ?><a href="workshops.php" class="button-secondary"><?= $copyFrom ? 'Fertig' : 'Abbrechen' ?></a><?php endif; ?>
 </form>
 
 <table class="admin-table">
@@ -107,6 +121,7 @@ include __DIR__ . '/includes/layout_top.php';
       <td><?= $workshop['event_date'] >= $today ? 'sichtbar' : 'vorbei (ausgeblendet)' ?></td>
       <td class="admin-table__actions">
         <a href="?edit=<?= (int) $workshop['id'] ?>">Bearbeiten</a>
+        <a href="?copy=<?= (int) $workshop['id'] ?>">Kopieren</a>
         <form method="post" onsubmit="return confirm('Workshop wirklich löschen?');">
           <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
           <input type="hidden" name="action" value="delete">
