@@ -451,6 +451,8 @@ function lmOpenModal(slug) {
   if (kurs.tag) url += '&tag=' + encodeURIComponent(kurs.tag);
   document.getElementById('lm-modal-iframe').src = url;
   document.getElementById('lm-modal').classList.add('is-open');
+  // Plausible fehlt, wenn das Snippet nicht geladen oder blockiert wurde
+  if (window.plausible) window.plausible('Anmeldefenster geöffnet', { props: { angebot: kurs.name } });
   document.body.style.overflow = 'hidden';
 }
 
