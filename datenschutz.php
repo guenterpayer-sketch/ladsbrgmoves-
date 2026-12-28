@@ -13,6 +13,7 @@ $brandName = get_content('brand_name', 'LNDSBRG MOVES');
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/legal.css">
+<?php require __DIR__ . '/includes/plausible.php'; ?>
 </head>
 <body>
 <div class="legal-page">
